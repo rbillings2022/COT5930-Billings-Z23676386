@@ -106,6 +106,39 @@ function normalizeAssessmentText(value) {
   return text;
 }
 
+function normalizeScoreValue(value) {
+  if (value === null || value === undefined || value === '') {
+    return 0;
+  }
+
+  const text = String(value).trim();
+  if (!text) {
+    return 0;
+  }
+
+  const parsed = Number.parseFloat(text.replace(/[^0-9.-]+/g, ''));
+  return Number.isFinite(parsed) ? parsed : 0;
+}
+
+function resolveDisplayedScore(result) {
+  const candidates = [
+    result?.malicious_intent,
+    result?.maliciousIntent,
+    result?.intent_score,
+    result?.score,
+    result?.risk_score
+  ];
+
+  for (const candidate of candidates) {
+    const parsed = normalizeScoreValue(candidate);
+    if (parsed >= 0 && parsed <= 100) {
+      return parsed;
+    }
+  }
+
+  return 0;
+}
+
 function getRiskInfo(score) {
   if (score >= 61) {
     return {
@@ -291,10 +324,10 @@ form.addEventListener('submit', async (event) => {
     };
 
     const result = await analyzeThreatIntent(backendPayload);
-    const score = Number(result.score ?? result.malicious_intent ?? 0);
+    const score = resolveDisplayedScore(result);
     const assessment = normalizeAssessmentText(result.assessment ?? result.analysis ?? result.message ?? result.output ?? getRiskInfo(score).message);
 
-    updateGauge(Number.isFinite(score) ? score : 0);
+    updateGauge(score);
     resultSection.classList.remove('hidden');
     assessmentText.textContent = assessment || getRiskInfo(score).message;
     setStatus('Analysis complete.');

@@ -207,7 +207,16 @@ def parse_email_message(raw_email: str) -> dict[str, Any]:
     score_boost = 0
 
     if sender_email and domain:
-        suspicious_domains = ["gmai", "outlook", "icloud", "rnicrosoft", "micros0ft", "paypa1", "microsoft-support", "apple-support"]
+        suspicious_domains = [
+            "rnicrosoft",
+            "micros0ft",
+            "paypa1",
+            "microsoft-support",
+            "apple-support",
+            "outlook-secure",
+            "lockeddomain",
+            "account-security",
+        ]
         if any(item in domain for item in suspicious_domains):
             suspicious.append(f"Suspicious sender domain: {domain}")
             score_boost += 18
@@ -482,6 +491,28 @@ def generate_llm_assessment(payload: dict[str, Any]) -> str:
         return "The model was unavailable, so the heuristic scoring engine produced the result."
 
 
+def _normalize_numeric_score(value: Any, default: int = 0) -> int:
+    if value is None:
+        return default
+
+    if isinstance(value, bool):
+        return int(value)
+
+    if isinstance(value, (int, float)):
+        return max(0, min(100, int(value)))
+
+    text = sanitize_text(value)
+    if not text:
+        return default
+
+    match = re.search(r"-?\d+(?:\.\d+)?", text)
+    if match is None:
+        return default
+
+    numeric = float(match.group(0))
+    return max(0, min(100, int(numeric)))
+
+
 def analyze_submission(payload: dict[str, Any]) -> dict[str, Any]:
     if not isinstance(payload, dict):
         return {"error": "Payload must be a JSON object.", "score": 0, "assessment": "Invalid payload."}
@@ -517,7 +548,22 @@ def analyze_submission(payload: dict[str, Any]) -> dict[str, Any]:
     else:
         analysis = analyze_text_prompt(message, relationship, source, history)
 
-    assessment_text = generate_llm_assessment({
+    raw_score = analysis.get("score", 0)
+    raw_malicious_intent = analysis.get("malicious_intent")
+    score = _normalize_numeric_score(raw_score)
+    malicious_intent_score = _normalize_numeric_score(
+        raw_malicious_intent if raw_malicious_intent is not None else score,
+        default=score,
+    )
+    if raw_malicious_intent is not None:
+        score = malicious_intent_score
+    assessment_base = analysis.get("assessment") or build_assessment_text(
+        malicious_intent_score,
+        analysis.get("evidence", []) or analysis.get("suspicious_signals", []),
+        relationship,
+        source,
+    )
+    llm_assessment = generate_llm_assessment({
         "relationship": relationship,
         "source": source,
         "message": message,
@@ -525,11 +571,12 @@ def analyze_submission(payload: dict[str, Any]) -> dict[str, Any]:
     })
 
     return {
-        "score": int(analysis.get("score", 0)),
-        "malicious_intent": int(analysis.get("malicious_intent", analysis.get("score", 0))),
+        "score": score,
+        "malicious_intent": malicious_intent_score,
         "severity": analysis.get("severity", "Harmless"),
-        "assessment": assessment_text if assessment_text else analysis.get("assessment", "No assessment available."),
-        "analysis": analysis.get("assessment", assessment_text),
+        "assessment": assessment_base,
+        "analysis": assessment_base,
+        "llm_assessment": llm_assessment,
         "keywords": analysis.get("keywords", []),
         "categories": analysis.get("categories", []),
         "relationship": relationship,
