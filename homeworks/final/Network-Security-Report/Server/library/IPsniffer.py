@@ -1,11 +1,8 @@
 from scapy.all import sniff, IP, IPv6
 import json
-import os
 
-# Build file path
-DIRECTORY = "ip-data"
-os.makedirs(DIRECTORY, exist_ok = True)
-FILE_PATH = os.path.join(DIRECTORY , "ip-list.json")
+# Set by the MCP server before capture starts.
+FILE_PATH = ""
 
 
 # Empty List of packets
@@ -28,7 +25,7 @@ def IP_monitor(packet):
 
 def json_dump(data):
     # JSON dump list of IP addresses
-    with open(FILE_PATH, 'w+') as file:
+    with open(FILE_PATH, "w", encoding="utf-8") as file:
         json.dump(data, file,indent=1)
 
 

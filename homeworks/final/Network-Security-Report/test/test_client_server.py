@@ -13,7 +13,7 @@ from Client.schema import Section, Sections
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 SERVER_SCRIPT = PROJECT_ROOT / "Server" / "mcp-server.py"
 MCP_URL = "http://127.0.0.1:9000/mcp"
-REPORT_PATH = PROJECT_ROOT / "Server" / "library" / "virustotal_analysis.json"
+REPORT_PATH = PROJECT_ROOT / "Server" / "virustotal" / "virustotal_analysis.json"
 
 
 class ClientServerTests(unittest.TestCase):
@@ -68,6 +68,8 @@ class ClientServerTests(unittest.TestCase):
                     "generate_pdf",
                 },
             )
+            self.assertFalse((PROJECT_ROOT / "report.pdf").exists())
+            self.assertFalse((PROJECT_ROOT / "ip-data").exists())
         finally:
             process.terminate()
             process.wait(timeout=10)

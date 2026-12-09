@@ -16,11 +16,15 @@ PORT = 9000
 
 SERVER_DIRECTORY = Path(__file__).resolve().parent
 LIBRARY_DIRECTORY = SERVER_DIRECTORY / "library"
+IP_DATA_DIRECTORY = SERVER_DIRECTORY / "ip-data"
+VIRUSTOTAL_DIRECTORY = SERVER_DIRECTORY / "virustotal"
+PDF_REPORT_DIRECTORY = SERVER_DIRECTORY / "pdf-report"
 SKILL_PATH = SERVER_DIRECTORY / "skills" / "skill.md"
-IP_LIST_PATH = LIBRARY_DIRECTORY / "ip-data" / "ip-list.json"
-VIRUSTOTAL_REPORT_PATH = LIBRARY_DIRECTORY / "virustotal_analysis.json"
+IP_LIST_PATH = IP_DATA_DIRECTORY / "ip-list.json"
+VIRUSTOTAL_REPORT_PATH = VIRUSTOTAL_DIRECTORY / "virustotal_analysis.json"
 VIRUSTOTAL_KEY_PATH = LIBRARY_DIRECTORY / "virustotal.txt"
 VIRUSTOTAL_API_URL = "https://www.virustotal.com/api/v3/ip_addresses/"
+PDF_REPORT_PATH = PDF_REPORT_DIRECTORY / "report.pdf"
 FILE_LOCK = threading.Lock()
 
 IPsniffer.FILE_PATH = str(IP_LIST_PATH)
@@ -200,8 +204,9 @@ def generate_pdf(suspicious_ips: list[str], overall_assessment: str) -> dict:
     if not isinstance(overall_assessment, str):
         raise ValueError("overall_assessment must be a string.")
 
-    PDFgen.pdf_maker(suspicious_ips, overall_assessment)
-    return {"pdf_file": str(Path.cwd() / "report.pdf")}
+    PDF_REPORT_DIRECTORY.mkdir(parents=True, exist_ok=True)
+    PDFgen.pdf_maker(suspicious_ips, overall_assessment, PDF_REPORT_PATH)
+    return {"pdf_file": str(PDF_REPORT_PATH)}
 
 
 if __name__ == "__main__":

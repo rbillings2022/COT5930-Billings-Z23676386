@@ -64,6 +64,7 @@ class OllamaLLM:
             "model": self.model,
             "messages": [{"role": "user", "content": prompt}],
             "stream": False,
+            "think": False,
         }
         if response_format is not None:
             payload["format"] = response_format
@@ -78,8 +79,9 @@ class OllamaLLM:
             with urlopen(request, timeout=300) as response:
                 result = json.load(response)
         except HTTPError as error:
+            details = error.read().decode("utf-8", errors="replace")
             raise RuntimeError(
-                f"Ollama request failed with HTTP {error.code}: {error.reason}"
+                f"Ollama request failed with HTTP {error.code}: {details}"
             ) from error
         except URLError as error:
             raise RuntimeError(f"Ollama request failed: {error.reason}") from error
@@ -115,6 +117,38 @@ def _tool_result(result: Any) -> dict[str, Any]:
     raise RuntimeError("MCP tool returned no structured JSON result.")
 
 
+def _compact_virustotal_evidence(reports: list[Any]) -> list[dict[str, Any]]:
+    compact_reports = []
+    for report in reports:
+        if not isinstance(report, dict):
+            compact_reports.append({"raw_response": report})
+            continue
+
+        data = report.get("data")
+        if not isinstance(data, dict):
+            compact_reports.append({"raw_response": report})
+            continue
+
+        attributes = data.get("attributes")
+        if not isinstance(attributes, dict):
+            attributes = {}
+
+        stats = attributes.get("last_analysis_stats")
+        if not isinstance(stats, dict):
+            stats = {}
+
+        compact_reports.append(
+            {
+                "ip": data.get("id"),
+                "malicious": stats.get("malicious", 0),
+                "suspicious": stats.get("suspicious", 0),
+                "harmless": stats.get("harmless", 0),
+                "undetected": stats.get("undetected", 0),
+            }
+        )
+    return compact_reports
+
+
 async def capture_ips(state: WorkflowState) -> dict[str, Any]:
     async with Client(MCP_SERVER_URL) as client:
         result = await client.call_tool(
@@ -144,8 +178,9 @@ async def synthesize_report(state: WorkflowState) -> dict[str, Any]:
         raise RuntimeError("The Ollama structured-output planner is not initialized.")
 
     evidence = {
-        "captured_ips": state["captured_data"].get("ips", []),
-        "virustotal_analysis": state["analysis_result"].get("responses", []),
+        "virustotal_analysis": _compact_virustotal_evidence(
+            state["analysis_result"].get("responses", [])
+        ),
     }
     prompt = (
         "You are a network security analyst. Use only the provided VirusTotal "

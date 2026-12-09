@@ -1,12 +1,7 @@
 from fpdf import FPDF
-import os
+from pathlib import Path
 
-# Build file path
-DIRECTORY = "pdf-report"
-os.makedirs(DIRECTORY, exist_ok = True)
-FILE_PATH = os.path.join(DIRECTORY , "report.pdf")
-
-def pdf_maker(suspicious_ips, overall_assessment):
+def pdf_maker(suspicious_ips, overall_assessment, output_path: Path):
     pdf = FPDF()
     pdf.add_page()
 
@@ -29,4 +24,4 @@ def pdf_maker(suspicious_ips, overall_assessment):
     pdf.set_font("Helvetica", size=12)
     pdf.multi_cell(0, 8, overall_assessment, new_x="LMARGIN", new_y="NEXT")
 
-    pdf.output("report.pdf")
+    pdf.output(output_path)
