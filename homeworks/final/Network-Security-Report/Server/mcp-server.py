@@ -8,14 +8,14 @@ from urllib.parse import quote
 from urllib.request import Request, urlopen
 
 from fastmcp import FastMCP
-from lib import IPsniffer, PDFgen
+from library import IPsniffer, PDFgen
 
 
 HOST = "127.0.0.1"
 PORT = 9000
 
 SERVER_DIRECTORY = Path(__file__).resolve().parent
-LIBRARY_DIRECTORY = SERVER_DIRECTORY / "lib"
+LIBRARY_DIRECTORY = SERVER_DIRECTORY / "library"
 SKILL_PATH = SERVER_DIRECTORY / "skills" / "skill.md"
 IP_LIST_PATH = LIBRARY_DIRECTORY / "ip-data" / "ip-list.json"
 VIRUSTOTAL_REPORT_PATH = LIBRARY_DIRECTORY / "virustotal_analysis.json"
@@ -46,6 +46,10 @@ def _write_json_list(path: Path, data: list) -> None:
     with temporary_path.open("w", encoding="utf-8") as file:
         json.dump(data, file, indent=2)
     os.replace(temporary_path, path)
+
+
+if not VIRUSTOTAL_REPORT_PATH.exists():
+    _write_json_list(VIRUSTOTAL_REPORT_PATH, [])
 
 
 def _get_virustotal_api_key() -> str:
